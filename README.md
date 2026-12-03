@@ -4,7 +4,8 @@
 and the next session in that repo starts already knowing where you left off.
 
 ```
-/plugin install brain-os --marketplace tripsankur/brain-os
+/plugin marketplace add tripsankur/brain-os
+/plugin install brain-os@brain-os
 ```
 
 ---
@@ -103,12 +104,6 @@ Uncurated: 1 journaled session part(s) since last session-log entry (2026-09-20)
 Requires Claude Code and Python 3 on `PATH`. Pick **one** method; using both registers the hooks twice.
 
 ### Option A: plugin (recommended)
-
-```
-/plugin install brain-os --marketplace tripsankur/brain-os
-```
-
-On Claude Code versions older than 2.1.275, use the two-step form:
 
 ```
 /plugin marketplace add tripsankur/brain-os
