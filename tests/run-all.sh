@@ -35,6 +35,7 @@ run_test "registry schema"                "$REPO_ROOT/tests/unit/registry-schema
 run_test "token scan (no hardcoded paths)" "$REPO_ROOT/tests/unit/token-scan.sh"
 run_test "module manifest"                "$REPO_ROOT/tests/unit/module-manifest.sh"
 run_test "brain engine (capture, redaction, views)" "$REPO_ROOT/tests/unit/brain-engine.sh"
+run_test "plugin build is current"        "$REPO_ROOT/tests/unit/plugin-build.sh"
 
 if [[ "$UNIT_ONLY" == false ]]; then
   echo ""
