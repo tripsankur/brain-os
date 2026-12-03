@@ -1,7 +1,8 @@
 # Brain OS
 
-**Persistent memory for Claude Code.** Every session is journaled into a plain-Markdown vault automatically,
-and the next session in that repo starts already knowing where you left off.
+**An LLM wiki and second brain for Claude Code.** Your work, decisions and notes become a linked Markdown
+wiki that Claude writes, links and keeps tidy, and reads back at the start of every session. You browse it
+in Obsidian; Claude remembers through it.
 
 ```
 /plugin marketplace add tripsankur/brain-os
@@ -13,22 +14,54 @@ and the next session in that repo starts already knowing where you left off.
 ## The problem
 
 Claude Code forgets everything when a session ends. Each new session you re-explain the project, re-state
-the decisions you already made, and re-discover what was half-done. Notes help only if you remember to
-write them, and the moment you stop, they rot.
+the decisions you already made, and re-discover what was half-done. A second brain would fix that, but
+personal wikis die the same way: keeping them written, linked and current is a chore, so you stop, and
+they rot.
+
+## The idea: the LLM keeps the wiki
+
+Brain OS flips the chore around. You keep working; Claude does the bookkeeping. It files what happened,
+writes the pages, links them, and checks the wiki for gaps. The wiki is plain Markdown in a folder you own,
+so it outlives any tool, and Obsidian shows it as a graph.
+
+```mermaid
+flowchart LR
+    subgraph IN[What goes in]
+        A[every Claude Code session<br/><i>captured automatically</i>]
+        B[files you drop in _raw/inbox]
+        C["past transcripts<br/><i>/brain history</i>"]
+    end
+    subgraph WIKI[The wiki: Markdown + wikilinks]
+        D[journal + activity<br/><i>generated</i>]
+        E[status · decisions · session log<br/><i>curated by /brain end</i>]
+        F[insight notes<br/><i>/brain capture</i>]
+    end
+    subgraph OUT[What comes back]
+        G[briefing at session start]
+        H["/brain recall topic<br/><i>walks the links</i>"]
+        I["/brain map<br/><i>knowledge graph</i>"]
+    end
+    A --> D
+    B -->|"/brain ingest"| F
+    C --> E
+    D -->|"/brain end"| E
+    WIKI --> G & H & I
+    L["brain sync + health.md<br/><i>index, repair links, flag gaps</i>"] -.-> WIKI
+```
 
 ## What Brain OS does
 
-Brain OS turns a folder of Markdown files (an Obsidian vault, or any folder) into a memory layer that
-maintains itself:
-
-- **Captures every session without you asking.** A `SessionEnd` hook journals what you asked, which files
-  changed and what was committed, into a daily journal and a per-project activity log.
-- **Briefs Claude at the start of every session.** A `SessionStart` hook works out which project the current
-  repo belongs to and injects its phase, current status, uncurated work and health warnings.
-- **Lets you curate what matters.** `/brain end` turns the raw journal into a session log, an updated status
-  and recorded decisions: the parts worth keeping, written in your words.
-- **Watches for drift.** `brain.py sync` regenerates the indexes and a `health.md` that flags projects with
-  missing files, sessions nobody summarised, stale status files and failed scheduled jobs.
+- **Writes the wiki while you work.** A `SessionEnd` hook journals what you asked, which files changed and
+  what was committed, into a daily journal and a per-project activity log. No note-taking discipline needed.
+- **Turns raw history into knowledge.** `/brain end` curates the session into a session log, an updated
+  status and recorded decisions. `/brain capture` saves an insight from the conversation as a linked note,
+  `/brain ingest` files whatever you dropped in the inbox, and `/brain history` mines past transcripts.
+- **Reads it back to Claude.** A `SessionStart` hook works out which project the current repo belongs to
+  and injects its phase, status, uncurated work and health warnings, so the session starts where you left off.
+- **Answers from it.** `/brain recall {topic}` pulls connected context (wiki pages, decisions, captures) by
+  walking wikilinks; `/brain map` adds a queryable knowledge graph over notes and code.
+- **Keeps it healthy.** `brain.py sync` indexes loose notes, repairs links and regenerates a `health.md`
+  that flags missing files, sessions nobody summarised, stale status and failed scheduled jobs.
 - **Redacts before it writes.** API keys, tokens, JWTs and `*_PASSWORD=` style values become `[REDACTED]`
   before anything reaches the vault, and tool output is never journaled.
 
@@ -36,7 +69,7 @@ The model behind it:
 
 | Layer | What it is | Owns |
 |-------|-----------|------|
-| **Journal** | the Markdown vault | intent, decisions, status, session history, preferences |
+| **Journal** | the Markdown wiki | intent, decisions, status, session history, preferences |
 | **Map** | [graphify](https://graphify.net/) (optional) | code and notes as one queryable knowledge graph (`/brain map`) |
 | **Hands** | per-project agenda | the prioritised backlog that loops and workers execute (`/brain agenda`) |
 
