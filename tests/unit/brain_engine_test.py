@@ -9,6 +9,8 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Fake fixture value (random hex, not a real credential). Used only to check that redact()
+# strips secret-looking strings from journaled prompts.
 SECRET = "fd51d1dd516b5c9d6f5b51862ac8890a82bb853f3805bf73df68a651352a47a1"
 
 
@@ -92,6 +94,15 @@ class EngineTest(unittest.TestCase):
         self.assertIn("[REDACTED]", blob)
         self.assertTrue(os.path.exists(os.path.join(self.vault, "Projects", "alpha-repo", "alpha-repo-activity.md")))
 
+    def test_redact_prefixed_names_and_jwt(self):
+        for raw in ("REDIS_PASSWORD=hunter2-very-secret", "AWS_SECRET_ACCESS_KEY: abcdef123456",
+                    "client-secret=xyz789xyz",
+                    "auth eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcDEF123456ghi"):
+            out = self.b.redact(raw)
+            self.assertIn("[REDACTED]", out, raw)
+            self.assertNotIn("hunter2", out)
+        self.assertEqual(self.b.redact("fix the password reset page"), "fix the password reset page")
+
     def test_redact_keeps_paths(self):
         p = "C--Users-someone-code-AI-Trading-View-Stocks-and-more-words"
         self.assertEqual(self.b.redact(p), p)
@@ -149,6 +160,42 @@ class EngineTest(unittest.TestCase):
         warn, _ = self.b.build_health(self.b.load_registry(), self.b.load_events(), {})
         self.assertTrue(any("alpha-repo" in w and "since last curated" in w for w in warn))
         self.assertTrue(any("alpha-repo" in w and "registry" in w for w in warn))
+
+
+class ConfigTest(unittest.TestCase):
+    """Plugin installs have no install-time tokens; the vault comes from env or brain-os.json."""
+
+    def _load(self, env):
+        saved = {k: os.environ.pop(k, None) for k in ("BRAIN_VAULT", "BRAIN_CLAUDE_HOME", "CLAUDE_CONFIG_DIR")}
+        os.environ.update(env)
+        try:
+            spec = importlib.util.spec_from_file_location("brain_cfg", os.path.join(ROOT, "core", "scripts", "brain.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+        finally:
+            for k in env:
+                os.environ.pop(k, None)
+            os.environ.update({k: v for k, v in saved.items() if v is not None})
+
+    def test_config_file_fallback(self):
+        home = tempfile.mkdtemp()
+        with open(os.path.join(home, "brain-os.json"), "w", encoding="utf-8") as f:
+            json.dump({"vault_path": "/tmp/my-vault"}, f)
+        mod = self._load({"CLAUDE_CONFIG_DIR": home})
+        self.assertEqual(mod.VAULT, "/tmp/my-vault")
+        self.assertEqual(mod.CLAUDE_HOME, home)
+        shutil.rmtree(home)
+
+    def test_unconfigured_is_empty_not_token(self):
+        home = tempfile.mkdtemp()
+        mod = self._load({"CLAUDE_CONFIG_DIR": home})
+        self.assertEqual(mod.VAULT, "")
+        shutil.rmtree(home)
+
+    def test_env_wins(self):
+        mod = self._load({"BRAIN_VAULT": "/v", "BRAIN_CLAUDE_HOME": "/h"})
+        self.assertEqual((mod.VAULT, mod.CLAUDE_HOME), ("/v", "/h"))
 
 
 if __name__ == "__main__":

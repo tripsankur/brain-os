@@ -31,8 +31,36 @@ import subprocess
 import sys
 import traceback
 
-VAULT = os.environ.get("BRAIN_VAULT", "{{VAULT_PATH}}")
-CLAUDE_HOME = os.environ.get("BRAIN_CLAUDE_HOME", "{{CLAUDE_PATH}}")
+# Path resolution. install.sh substitutes the two tokens below; the plugin build leaves them
+# unresolved, so plugin installs fall back to the config file written by `brain.py configure`.
+# Order: env var > install-time token > <claude home>/brain-os.json.
+_INSTALLED_VAULT = "{{VAULT_PATH}}"
+_INSTALLED_CLAUDE = "{{CLAUDE_PATH}}"
+
+
+def _resolved(token_value):
+    return token_value if token_value and not token_value.startswith("{{") else ""
+
+
+CLAUDE_HOME = (os.environ.get("BRAIN_CLAUDE_HOME") or os.path.expanduser(_resolved(_INSTALLED_CLAUDE))
+               or os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"))
+CONFIG_FILE = os.path.join(CLAUDE_HOME, "brain-os.json")
+
+
+def _config_vault():
+    try:
+        with open(CONFIG_FILE, encoding="utf-8") as f:
+            return json.load(f).get("vault_path", "")
+    except Exception:
+        return ""
+
+
+if os.environ.get("BRAIN_VAULT"):
+    VAULT, VAULT_SOURCE = os.environ["BRAIN_VAULT"], "env BRAIN_VAULT"
+elif _resolved(_INSTALLED_VAULT):
+    VAULT, VAULT_SOURCE = _INSTALLED_VAULT, "install.sh"
+else:
+    VAULT, VAULT_SOURCE = _config_vault(), CONFIG_FILE
 SYS_DIR = os.path.join(VAULT, "Claude", "_system")
 EVENTS = os.path.join(SYS_DIR, "events.jsonl")
 REGISTRY = os.path.join(VAULT, "Claude", "registry.md")
@@ -103,7 +131,9 @@ SECRET_PATTERNS = [
     re.compile(r"\b(ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{16,}"),
     re.compile(r"\b(xox[abpr]-[A-Za-z0-9\-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{30,}|dapi[0-9a-f]{20,})"),
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{16,}"),
-    re.compile(r"(?i)\b(api[_-]?key|token|secret|password|passwd|pwd)\b\s*[:=]\s*[\"']?[^\s\"']{6,}"),
+    # also catches prefixed names such as REDIS_PASSWORD=, AWS_SECRET_ACCESS_KEY:, client-secret=
+    re.compile(r"(?i)\b[\w-]*?(api[_-]?key|token|secret|password|passwd|pwd)[\w-]*\s*[:=]\s*[\"']?[^\s\"']{6,}"),
+    re.compile(r"\b(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|hvs\.[A-Za-z0-9_-]{20,})"),  # JWT, Vault token
     re.compile(r"\b[0-9a-fA-F]{32,}\b"),
     re.compile(r"(?=[A-Za-z0-9+/_\-]*\d)(?=[A-Za-z0-9+/_\-]*[A-Z])(?=[A-Za-z0-9+/_\-]*[a-z])\b[A-Za-z0-9+/_\-]{40,}={0,2}"),
 ]
@@ -709,8 +739,28 @@ def main():
     l.add_argument("message", nargs="+")
     r = sub.add_parser("resolve")
     r.add_argument("cwd", nargs="?", default=os.getcwd())
+    sub.add_parser("where")
+    c = sub.add_parser("configure")
+    c.add_argument("--vault", required=True)
     args = ap.parse_args()
     hook = args.cmd in ("session-start", "session-end")
+    if args.cmd == "where":
+        print(f"vault: {VAULT or '(not configured)'}\nsource: {VAULT_SOURCE}\nclaude_home: {CLAUDE_HOME}")
+        return
+    if args.cmd == "configure":
+        vault = os.path.abspath(os.path.expanduser(args.vault))
+        os.makedirs(CLAUDE_HOME, exist_ok=True)
+        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+            json.dump({"vault_path": vault}, f, indent=2)
+        print(f"Brain OS vault set to {vault} (saved in {CONFIG_FILE})")
+        return
+    if not VAULT:  # never write vault files into the working directory
+        if args.cmd == "session-start":
+            print("[Brain] No vault configured. Run /brain init, or: brain.py configure --vault <path>")
+        elif not hook:
+            print("Brain OS: no vault configured. Run: brain.py configure --vault <path>", file=sys.stderr)
+            sys.exit(1)
+        return
     try:
         if args.cmd == "session-start":
             cmd_session_start(args)
