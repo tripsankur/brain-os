@@ -16,7 +16,9 @@ vault. `/brain init` is for the "skills installed, vault still empty" case, or t
 
 ## Execution
 
-1. Resolve the vault root from config/context (`{{VAULT_PATH}}`).
+1. Resolve the vault root from config/context (`{{VAULT_PATH}}`). If no vault is configured yet
+   (`brain.py where` prints `(not configured)` — typical for a plugin install), ask the user for a
+   folder, then save it: `python "{{CLAUDE_PATH}}/skills/brain/scripts/brain.py" configure --vault <path>`.
 2. **Source = the deployed templates** (single source of truth): `{{CLAUDE_PATH}}/brain-templates/vault/`.
    The installer ships these so `/brain init` works even without the repo checked out. If the
    templates dir is missing, tell the user to re-run the installer.
@@ -34,8 +36,8 @@ vault. `/brain init` is for the "skills installed, vault still empty" case, or t
    ```
 5. Print the two finishing steps:
    - **Personalize** `Claude/preferences.md` (it ships as a template with placeholders).
-   - **Add the session-start hook** so vault context is injected automatically every session
-     (see README → "Session hook"). Until then, run `/brain start` manually.
+   - **Session hooks**: the plugin install registers the SessionStart/SessionEnd hooks itself. For a
+     manual install, add them to `settings.json` (README → "Install"). Until then, run `/brain start` manually.
 6. Suggest the next move: `/brain new-project {name}` to create the first project.
 
 ## Design notes

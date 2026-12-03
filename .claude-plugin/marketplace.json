@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "brain-os",
+  "description": "Brain OS: persistent, file-based memory for Claude Code.",
+  "owner": {
+    "name": "Ankur Tripathi",
+    "url": "https://github.com/tripsankur"
+  },
+  "plugins": [
+    {
+      "name": "brain-os",
+      "description": "Every session journaled into a Markdown (Obsidian) vault; project status injected at session start; /brain commands to curate.",
+      "source": "./plugin",
+      "category": "productivity"
+    }
+  ]
+}

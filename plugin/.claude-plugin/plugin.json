@@ -1,0 +1,43 @@
+{
+  "name": "brain-os",
+  "version": "1.0.0",
+  "description": "Persistent, file-based memory for Claude Code: every session journaled automatically into a Markdown (Obsidian) vault, project status injected at session start, /brain commands to curate.",
+  "author": {
+    "name": "Ankur Tripathi",
+    "url": "https://github.com/tripsankur"
+  },
+  "homepage": "https://github.com/tripsankur/brain-os",
+  "repository": "https://github.com/tripsankur/brain-os",
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "obsidian",
+    "journal",
+    "context",
+    "sessions"
+  ],
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/brain/scripts/brain.py\" session-start || python \"${CLAUDE_PLUGIN_ROOT}/brain/scripts/brain.py\" session-start",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/brain/scripts/brain.py\" session-end || python \"${CLAUDE_PLUGIN_ROOT}/brain/scripts/brain.py\" session-end",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
